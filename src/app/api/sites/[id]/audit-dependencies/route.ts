@@ -39,7 +39,11 @@ export async function POST(
     const vulnerabilities = await fetchDependabotAlerts(site.github_repo, token);
 
     // Clear existing rows and replace with fresh audit results
-    await supabase.from('dependencies').delete().eq('site_id', id);
+    const { error: deleteError } = await supabase.from('dependencies').delete().eq('site_id', id);
+    if (deleteError) {
+      console.error(`[audit-dependencies] Delete failed for site ${id}:`, deleteError);
+      return NextResponse.json({ error: 'Failed to save audit results' }, { status: 500 });
+    }
 
     if (vulnerabilities.length > 0) {
       const { error: insertError } = await supabase.from('dependencies').insert(

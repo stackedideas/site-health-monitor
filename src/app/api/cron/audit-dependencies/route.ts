@@ -38,12 +38,18 @@ export async function GET(request: Request) {
       (sites ?? []).map(async (site) => {
         const vulnerabilities = await fetchDependabotAlerts(site.github_repo!, token);
 
-        await supabase.from('dependencies').delete().eq('site_id', site.id);
+        // Supabase returns errors instead of throwing, so check them or a failed save counts as audited
+        const { error: deleteError } = await supabase
+          .from('dependencies')
+          .delete()
+          .eq('site_id', site.id);
+        if (deleteError) throw deleteError;
 
         if (vulnerabilities.length > 0) {
-          await supabase.from('dependencies').insert(
+          const { error: insertError } = await supabase.from('dependencies').insert(
             vulnerabilities.map((v) => ({ ...v, site_id: site.id }))
           );
+          if (insertError) throw insertError;
         }
 
         return { site: site.name, count: vulnerabilities.length };
